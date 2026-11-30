@@ -11,18 +11,32 @@
     --ok: #2e9e5b; --warn: #e0a100; --bad: #d92d20; --acc: #3b82f6;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; margin: 0; }
+  html, body { height: 100%; margin: 0; overscroll-behavior: none; }
   body {
     background: var(--bg); color: var(--txt);
     font: 16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) 0 0 0;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
-  header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; }
+  header { display: flex; gap: 10px; align-items: center; padding: 10px 14px; }
   header button { flex: 0 0 auto; }
   #conn { flex: 1; font-weight: 600; }
-  main { flex: 1; overflow-y: auto; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 12px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 6px 0 0; }
+  #state { margin: 0 14px; border-radius: 12px; padding: 10px 14px; background: var(--card); font-weight: 700; font-size: 17px; }
+  #state.RUNNING, #state.COUNTDOWN { background: #5a4500; }
+  #state.MANUAL { background: #1d2b44; }
+  #state.ESTOP { background: #5a1410; }
+  #state.DONE { background: #12402a; }
+
+  nav { display: flex; gap: 6px; padding: 10px 14px 0; }
+  nav button { flex: 1; min-height: 46px; padding: 10px; background: transparent; border: 2px solid var(--card); color: var(--mut); font-weight: 700; }
+  nav button.on { background: var(--card); color: var(--txt); border-color: var(--acc); }
+
+  main { flex: 1; overflow-y: auto; padding: 12px 14px; }
+  .tab { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+  .tab[hidden] { display: none; }
+
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 4px 0 0; }
   button {
     font: inherit; color: var(--txt); background: var(--card);
     border: 2px solid transparent; border-radius: 12px; padding: 14px; min-height: 52px;
@@ -34,19 +48,42 @@
   #list button.sel { border-color: var(--acc); background: #1d2b44; }
   .row { display: flex; gap: 8px; } .row button { flex: 1; }
   #go { background: var(--ok); font-weight: 800; font-size: 20px; min-height: 64px; }
-  #state { border-radius: 12px; padding: 12px 14px; background: var(--card); font-weight: 700; font-size: 18px; }
-  #state.RUNNING, #state.COUNTDOWN { background: #5a4500; }
-  #state.ESTOP { background: #5a1410; }
-  #state.DONE { background: #12402a; }
-  #log { margin: 0; font: 12px/1.35 ui-monospace, Menlo, monospace; color: var(--mut); white-space: pre-wrap; max-height: 110px; overflow: hidden; }
+  #log { margin: 0; font: 12px/1.35 ui-monospace, Menlo, monospace; color: var(--mut); white-space: pre-wrap; max-height: 100px; overflow: hidden; }
+
+  /* ----- pilotage manuel ----- */
+  #btnArm { font-weight: 800; background: var(--ok); }
+  #btnArm.on { background: var(--warn); color: #111; }
+  .speed { background: var(--card); border-radius: 12px; padding: 10px 14px; }
+  .speed input { width: 100%; margin: 8px 0 0; }
+  #pads { flex: 1; min-height: 230px; display: flex; gap: 14px; align-items: stretch; }
+  #pads.off { opacity: .3; pointer-events: none; }
+  .pad {
+    position: relative; background: var(--card); border-radius: 22px; touch-action: none;
+    border: 2px solid #2d333c;
+  }
+  .pad.v { flex: 0 0 96px; }
+  .pad.h { flex: 1; align-self: flex-end; height: 96px; }
+  .pad::before { content: ""; position: absolute; background: #3a414c; }
+  .pad.v::before { left: 12px; right: 12px; top: 50%; height: 2px; }
+  .pad.h::before { top: 12px; bottom: 12px; left: 50%; width: 2px; }
+  .pad span { position: absolute; font-size: 11px; color: var(--mut); pointer-events: none; }
+  .pad.v .u { top: 6px; left: 0; right: 0; text-align: center; }
+  .pad.v .d { bottom: 6px; left: 0; right: 0; text-align: center; }
+  .pad.h .l { left: 10px; bottom: 4px; } .pad.h .r { right: 10px; bottom: 4px; }
+  .knob {
+    position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+    border-radius: 50%; background: var(--acc); box-shadow: 0 3px 10px #0008; pointer-events: none;
+  }
+  #readout { text-align: center; font: 600 15px ui-monospace, Menlo, monospace; color: var(--mut); }
+  .hint { font-size: 12px; color: var(--mut); margin: 0; }
+  #nobt { display: none; background: #5a1410; border-radius: 12px; padding: 12px 14px; margin: 0 14px 8px; }
+
   #stop {
-    flex: 0 0 auto; height: 28vh; min-height: 130px; margin: 0; border-radius: 0;
+    flex: 0 0 auto; height: 24vh; min-height: 110px; margin: 0; border-radius: 0;
     background: var(--bad); color: #fff; font-size: 30px; font-weight: 900; letter-spacing: .03em;
     padding-bottom: env(safe-area-inset-bottom); touch-action: manipulation;
   }
   #stop:active { background: #ff4a3a; }
-  #stop:disabled { opacity: .4; }
-  #nobt { display: none; background: #5a1410; border-radius: 12px; padding: 12px 14px; }
 </style>
 </head>
 <body>
@@ -54,21 +91,41 @@
   <button id="btnConn" class="primary">Connecter</button>
   <div id="conn">Déconnecté</div>
 </header>
+<div id="nobt">Le Bluetooth Web n’est pas disponible dans ce navigateur. Sur iPhone, ouvre cette page dans l’application <b>Bluefy</b>.</div>
+<div id="state" class="IDLE">—</div>
+
+<nav>
+  <button id="tScen" class="on">Scénarios</button>
+  <button id="tMan">Manuel</button>
+</nav>
 
 <main>
-  <div id="nobt">Le Bluetooth Web n’est pas disponible dans ce navigateur. Sur iPhone, ouvre cette page dans l’application <b>Bluefy</b>.</div>
+  <!-- ===== Onglet 1 : scénarios ===== -->
+  <section id="tabScen" class="tab">
+    <h2>Scénario</h2>
+    <div id="list"></div>
+    <div class="row">
+      <button id="btnRet">Retour base : non</button>
+      <button id="btnRst">Réinitialiser</button>
+    </div>
+    <button id="go">LANCER</button>
+    <pre id="log"></pre>
+  </section>
 
-  <div id="state" class="IDLE">—</div>
-
-  <h2>Scénario</h2>
-  <div id="list"></div>
-  <div class="row">
-    <button id="btnRet">Retour base : non</button>
-    <button id="btnRst">Réinitialiser</button>
-  </div>
-
-  <button id="go">LANCER</button>
-  <pre id="log"></pre>
+  <!-- ===== Onglet 2 : pilotage manuel ===== -->
+  <section id="tabMan" class="tab" hidden>
+    <button id="btnArm">ACTIVER LE PILOTAGE MANUEL</button>
+    <div class="speed">
+      <div>Sensibilité gâchette : <b id="speedVal">50</b> %</div>
+      <input id="speed" type="range" min="10" max="100" step="5" value="50">
+    </div>
+    <div id="pads" class="off">
+      <div id="padT" class="pad v"><span class="u">AVANT</span><span class="d">ARRIÈRE</span><div class="knob"></div></div>
+      <div id="padS" class="pad h"><span class="l">GAUCHE</span><span class="r">DROITE</span><div class="knob"></div></div>
+    </div>
+    <div id="readout">gâchette 0 % · volant 0 %</div>
+    <p class="hint">Relâche un curseur : il revient au neutre. Si la page n’envoie plus rien, la voiture revient au neutre en 0,4 s. Marche arrière : le variateur peut demander de relâcher puis de repousser.</p>
+  </section>
 </main>
 
 <button id="stop" disabled>ARRÊT D’URGENCE</button>
@@ -80,11 +137,11 @@ const RXC = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"; // telephone -> ESP32
 const TXC = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"; // ESP32 -> telephone
 
 const $ = id => document.getElementById(id);
-const LABEL = { IDLE: "Prêt", COUNTDOWN: "Départ imminent…", RUNNING: "En cours", DONE: "Parcours terminé", ESTOP: "ARRÊT D’URGENCE" };
+const LABEL = { IDLE: "Prêt", COUNTDOWN: "Départ imminent…", RUNNING: "Scénario en cours", DONE: "Parcours terminé", ESTOP: "ARRÊT D’URGENCE", MANUAL: "Pilotage manuel actif" };
 
 let device = null, rx = null, tx = null, pingTimer = null, wake = null;
 let busy = false, rxBuf = "", logLines = [];
-let state = "IDLE", sel = 1, names = [];
+let state = "IDLE", sel = 1, names = [], tab = "scen";
 const dec = new TextDecoder(), enc = new TextEncoder();
 
 function log(msg) {
@@ -93,19 +150,20 @@ function log(msg) {
 }
 
 // ---------- envoi ----------
-async function write(str, { urgent = false, tries = 1 } = {}) {
+async function write(str, { urgent = false, tries = 1, fast = false } = {}) {
   if (!rx) return false;
   if (busy && !urgent) return false;          // evite "GATT operation already in progress"
   const data = enc.encode(str);
   for (let i = 0; i < tries; i++) {
     busy = true;
     try {
-      if (rx.writeValueWithResponse) await rx.writeValueWithResponse(data);
-      else await rx.writeValue(data);
+      if (fast && rx.writeValueWithoutResponse) await rx.writeValueWithoutResponse(data);
+      else if (rx.writeValueWithResponse)       await rx.writeValueWithResponse(data);
+      else                                       await rx.writeValue(data);
       busy = false; return true;
     } catch (e) {
       busy = false;
-      if (i === tries - 1) { log("Erreur d’envoi : " + e.message); return false; }
+      if (i === tries - 1) { if (!fast) log("Erreur d’envoi : " + e.message); return false; }
       await new Promise(r => setTimeout(r, 70));
     }
   }
@@ -142,7 +200,20 @@ function handleLine(line) {
   }
 }
 
-// ---------- interface ----------
+// ---------- onglets ----------
+function showTab(t) {
+  if (t === tab) return;
+  if (tab === "man" && state === "MANUAL") cmd("q");          // on quitte le manuel -> neutre
+  tab = t;
+  $("tabScen").hidden = t !== "scen";
+  $("tabMan").hidden  = t !== "man";
+  $("tScen").classList.toggle("on", t === "scen");
+  $("tMan").classList.toggle("on",  t === "man");
+}
+$("tScen").onclick = () => showTab("scen");
+$("tMan").onclick  = () => showTab("man");
+
+// ---------- onglet scenarios ----------
 function renderList() {
   const box = $("list"); box.innerHTML = "";
   names.forEach((n, i) => {
@@ -155,16 +226,69 @@ function renderList() {
   });
 }
 const canChoose = () => !!rx && (state === "IDLE" || state === "DONE");
+
 function refreshButtons() {
-  $("go").disabled   = !canChoose();
+  const manual = state === "MANUAL";
+  $("go").disabled     = !canChoose();
   $("btnRet").disabled = !canChoose();
   $("btnRst").disabled = !rx || !(state === "ESTOP" || state === "DONE");
-  $("stop").disabled = !rx;
+  $("stop").disabled   = !rx;
+  // manuel
+  $("btnArm").disabled = !rx || !(canChoose() || manual);
+  $("btnArm").textContent = manual ? "DÉSACTIVER LE PILOTAGE MANUEL" : "ACTIVER LE PILOTAGE MANUEL";
+  $("btnArm").classList.toggle("on", manual);
+  $("pads").classList.toggle("off", !manual);
+  if (!manual) { padT.reset(); padS.reset(); }
 }
 
-function setConn(txt) { $("conn").textContent = txt; }
+// ---------- onglet manuel ----------
+let valT = 0, valS = 0;                       // -1..1
+const speed = () => parseInt($("speed").value, 10) / 100;
+
+function makePad(el, axis, onChange) {
+  const knob = el.querySelector(".knob");
+  let id = null;
+  const set = v => {
+    const r = el.getBoundingClientRect();
+    if (axis === "y") knob.style.transform = `translateY(${-v * (r.height / 2 - 34)}px)`;
+    else              knob.style.transform = `translateX(${ v * (r.width  / 2 - 34)}px)`;
+    onChange(Math.abs(v) < 0.06 ? 0 : v);     // petite zone morte autour du neutre
+  };
+  const move = e => {
+    const r = el.getBoundingClientRect();
+    let v = axis === "y" ? -((e.clientY - (r.top + r.height / 2)) / (r.height / 2 - 34))
+                         :  ((e.clientX - (r.left + r.width / 2)) / (r.width / 2 - 34));
+    set(Math.max(-1, Math.min(1, v)));
+  };
+  el.addEventListener("pointerdown", e => {
+    if (state !== "MANUAL") return;
+    id = e.pointerId; el.setPointerCapture(id); move(e); e.preventDefault();
+  });
+  el.addEventListener("pointermove", e => { if (e.pointerId === id) move(e); });
+  const end = e => { if (e.pointerId === id) { id = null; set(0); } };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("lostpointercapture", end);
+  return { reset() { id = null; set(0); } };
+}
+const padT = makePad($("padT"), "y", v => { valT = v; showReadout(); });
+const padS = makePad($("padS"), "x", v => { valS = v; showReadout(); });
+
+function outThr() { return Math.round(valT * speed() * 100); }
+function outStr() { return Math.round(valS * 100); }
+function showReadout() { $("readout").textContent = `gâchette ${outThr()} % · volant ${outStr()} %`; }
+
+$("speed").oninput = () => { $("speedVal").textContent = $("speed").value; showReadout(); };
+$("btnArm").onclick = () => cmd(state === "MANUAL" ? "q" : "m");
+
+// Consigne envoyee en continu (10 fois/s) : c'est aussi le "dead-man" cote ESP32
+setInterval(() => {
+  if (rx && state === "MANUAL") write(`M${outThr()},${outStr()}\n`, { fast: true });
+}, 100);
 
 // ---------- connexion ----------
+function setConn(txt) { $("conn").textContent = txt; }
+
 async function connect() {
   try {
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }] });
@@ -187,7 +311,7 @@ async function connect() {
 }
 
 function onDisc() {
-  clearInterval(pingTimer); rx = tx = null; busy = false;
+  clearInterval(pingTimer); rx = tx = null; busy = false; state = "IDLE";
   setConn("Déconnecté"); $("btnConn").textContent = "Connecter";
   $("state").className = "IDLE"; $("state").textContent = "—";
   refreshButtons(); renderList();
@@ -205,11 +329,16 @@ $("btnRet").onclick = () => cmd("b");
 $("btnRst").onclick = () => cmd("r");
 
 // Arret d'urgence : reagit des le contact, 5 tentatives, sans attendre une autre commande
-const stop = e => { e.preventDefault(); write("x", { urgent: true, tries: 5 }); if (navigator.vibrate) navigator.vibrate(200); };
+const stop = e => {
+  e.preventDefault();
+  valT = valS = 0;
+  write("x", { urgent: true, tries: 5 });
+  if (navigator.vibrate) navigator.vibrate(200);
+};
 $("stop").addEventListener("pointerdown", stop);
 
 if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConn").disabled = true; }
-refreshButtons();
+refreshButtons(); showReadout();
 </script>
 </body>
 </html>
